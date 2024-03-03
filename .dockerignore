@@ -4,3 +4,6 @@ node_modules
 out
 coverage
 .env*
+.local-data
+.cache
+mobile
