@@ -30,3 +30,19 @@ The server binds `0.0.0.0` on PORT or `4027` and uses same-origin relative brows
 ```sh
 DATABASE_URL=postgresql://app:password@localhost:5432/idempopay npm start
 DATABASE_URL=postgresql://app:password@localhost:5432/idempopay REDIS_URL=redis://localhost:6379 npm start
+```
+
+**Demo identities:** sam PAYER owning Aline wallet; ines PAYER owning Bosco wallet; leo AUDITOR. Seeded password: `demo-progress2023`, or DEMO_PASSWORD before first bootstrap. Password setting changes do not rotate existing hashes automatically.
+
+Scrypt password hashes, opaque one-hour sessions, HttpOnly/SameSite browser cookies, non-bearer CSRF header/Origin checks and role guards protect the showcase. Mobile login uses `channel:'mobile'` for a bearer token. Production mode refuses demo authentication unless DEMO_AUTH_ENABLED=true explicitly opts into it. That flag does not turn demo identity into a production IdP.
+
+## Verification
+
+```sh
+npm run typecheck
+npm test
+ADMIN_DATABASE_URL=postgresql://admin:password@localhost:5432/postgres REDIS_URL=redis://localhost:6379 npm run test:postgres
+npm audit --audit-level=moderate
+```
+
+**10 integration/protocol cases pass per backend.** Aggregate: **27 cases on each of PGlite and PostgreSQL, 54 backend-specific executions**. IkiminaCore includes 3 mobile protocol cases using real HTTP and a memory secure-storage test adapter; physical SecureStore is not exercised. IdempoPay's real-DB run uses actual Redis. An extra 3-check, two-runtime PostgreSQL/Redis test passes. Three production web builds, 13 browser checks, 28 HTTP checks and 4 LRU checks pass; see the aggregate handover/evidence for exact final results.
