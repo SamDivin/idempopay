@@ -8,3 +8,8 @@ coverage/
 .local-data/
 .expo/
 mobile/android-export/
+**/.expo/
+
+.cache/
+
+**/.dart_tool/
