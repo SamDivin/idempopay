@@ -14,3 +14,19 @@ Real **Next.js 16.4.6** App Router frontend and **NestJS 11.2.12** API; PostgreS
 - Portable workbench mode uses an explicitly labelled in-process coordinator. Real Redis 8.0.2 plus PostgreSQL 17.12 is separately exercised, including overlapping-lock fault injection and two independent Nest runtimes/PG pools.
 - Only internal, reversible-in-principle demo wallet money moves. No bank, card or mobile-money provider is called; this is not an end-to-end exactly-once external-charging guarantee.
 
+## Run
+
+Node 22.13+ recommended (required for IkiminaCore's Expo tools). Python is not needed for this quarter's domain code.
+
+```sh
+npm ci
+npm run build
+npm start
+# http://localhost:4027/apps/idempopay/
+```
+
+The server binds `0.0.0.0` on PORT or `4027` and uses same-origin relative browser APIs. Without DATABASE_URL it starts an in-memory PGlite demo. DATABASE_PATH may point to a writable portable data directory. The shared Workbench holds only **two** heavy DB demos; LRU eviction resets in-memory records/sessions. Do not mistake that for durable hosting.
+
+```sh
+DATABASE_URL=postgresql://app:password@localhost:5432/idempopay npm start
+DATABASE_URL=postgresql://app:password@localhost:5432/idempopay REDIS_URL=redis://localhost:6379 npm start
