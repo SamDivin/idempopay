@@ -13,3 +13,8 @@ mobile/android-export/
 .cache/
 
 **/.dart_tool/
+**/build/
+**/.pub-cache/
+**/.pub/
+**/.flutter-plugins-dependencies
+.cache-*/
