@@ -678,3 +678,343 @@ button:hover:not(:disabled) {
   position: relative;
   border-radius: 30px;
   background: linear-gradient(135deg, var(--accent), var(--deep));
+  padding: 28px 25px;
+  color: white;
+  overflow: hidden;
+}
+.circle-card .eyebrow {
+  color: #e9e9debb;
+  font-size: 9px;
+  line-height: 1.8;
+}
+.circle-card h2 {
+  font-size: 29px;
+  line-height: 1.2;
+  letter-spacing: -1.2px;
+  margin: 14px 0;
+}
+.circle-card p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #edf1ebbf;
+}
+.circle-card small {
+  font-size: 10px;
+  line-height: 1.8;
+  color: #e6eee2a6;
+}
+.circle-card svg {
+  width: 100%;
+  display: block;
+  margin: 8px 0 20px;
+}
+.dark-rule {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid #ffffff30;
+  border-bottom: 1px solid #ffffff30;
+  padding: 17px 0;
+  margin: 22px 0;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+.stat small {
+  font-size: 10px;
+}
+.stat-symbol {
+  float: right;
+  font-size: 30px;
+  color: var(--accent);
+  opacity: 0.4;
+}
+.warm {
+  background: var(--warm) !important;
+}
+.row,
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.row small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.proposal {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 22px;
+  margin-top: 17px;
+  background: linear-gradient(135deg, #fff, var(--wash));
+}
+.proposal-amount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 0;
+}
+.proposal-amount h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.proposal-amount strong {
+  font-size: 25px;
+  font-weight: 550;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
+.proposal-amount strong small {
+  font-size: 9px;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.proposal > p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0 20px;
+}
+.maker-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.maker-line small {
+  display: block;
+  font-size: 8px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.member-avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 12px;
+}
+.member-avatar.small {
+  width: 30px;
+  height: 30px;
+  font-size: 8px;
+  flex-shrink: 0;
+}
+.approval-arrow {
+  margin: 0 6px;
+  color: var(--accent);
+}
+.self-check {
+  padding: 12px;
+  background: #ffffffaa;
+  border-radius: 12px;
+  margin: 18px 0 0 !important;
+  font-size: 10px !important;
+}
+.decision-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 18px;
+}
+.decision-row .cta {
+  margin: 0;
+  flex: 1;
+}
+.wide-note {
+  border-radius: 28px;
+  background: var(--warm);
+  padding: 28px;
+}
+.wide-note > div {
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+.wide-note h2 {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 23px;
+  max-width: 140px;
+}
+.wide-note p {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.member-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 25px;
+}
+.member-tile {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 20px;
+}
+.member-tile h3 {
+  margin: 12px 0 8px;
+}
+.member-tile strong {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.7px;
+}
+.member-tile small {
+  font-size: 9px;
+}
+.entry {
+  border-top: 1px solid var(--line);
+  padding: 22px 0;
+  overflow: hidden;
+}
+.entry:first-of-type {
+  margin-top: 20px;
+}
+.entry code {
+  display: block;
+  margin: 12px 0;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.entry p {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.entry .line {
+  padding: 10px 0;
+  font-size: 11px;
+}
+.empty {
+  padding: 45px 25px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.empty > span {
+  display: block;
+  font-size: 64px;
+  font-weight: 200;
+  color: var(--accent);
+  opacity: 0.5;
+  margin-bottom: 20px;
+}
+.empty h3 {
+  color: var(--ink);
+  font-size: 18px;
+}
+.fine {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.9;
+  margin: 20px 0 0;
+}
+.field textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+.equation {
+  display: grid;
+  grid-template-columns: 1fr 20px 1fr;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  margin: 40px 0 30px;
+}
+.equation > span {
+  font:
+    10px/1.4 ui-monospace,
+    monospace;
+  border: 1px solid #ffffff50;
+  padding: 18px 5px;
+  border-radius: 15px;
+  letter-spacing: 1px;
+}
+.equation strong {
+  grid-column: 1/-1;
+  font-family: Georgia, serif;
+  font-size: 76px;
+  font-weight: 400;
+  line-height: 1;
+  margin: 6px 0 20px;
+}
+.journal-tile {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  padding: 21px 10px;
+  gap: 15px;
+  align-items: center;
+  color: var(--ink);
+  border-radius: 14px;
+}
+.journal-tile:first-of-type {
+  margin-top: 18px;
+}
+.journal-tile.active {
+  background: var(--wash);
+  border-color: transparent;
+}
+.journal-tile > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.journal-tile b {
+  font-size: 12px;
+}
+.journal-tile small {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.journal-symbol {
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--accent);
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+.journal-tile .pill {
+  font-size: 8px;
+}
+.paper-ledger {
+  background: #fffefa !important;
+}
+.paper-ledger > .row {
+  margin-bottom: 30px;
+  align-items: start;
+}
+.paper-ledger .eyebrow {
+  font-size: 8px;
+  overflow-wrap: anywhere;
+  max-width: 75%;
+}
+.ledger-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 13px 0;
+  font-size: 9px;
+  text-align: right;
+  color: var(--muted);
+}
+.ledger-columns > :first-child {
+  text-align: left;
+}
