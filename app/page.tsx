@@ -130,3 +130,135 @@ export default function Page() {
               <small>{data.policy.coordinator}</small>
             </div>
           </section>
+          <div className="stats">
+            <div className="stat">
+              <span className="eyebrow">
+                {source ? "YOUR WALLET / RWF" : "WALLETS IN AUDITOR VIEW"}
+              </span>
+              <strong>
+                {source ? money(source.balance_rwf) : data.accounts.length}
+              </strong>
+              <small>
+                {source
+                  ? source.label
+                  : "Read-only inspection. No payment permission."}
+              </small>
+            </div>
+            <div className="stat">
+              <span className="eyebrow">SETTLED IN THE LATEST WINDOW</span>
+              <strong>{String(payments.length).padStart(2, "0")}</strong>
+              <small>Payments, not HTTP attempts. Latest 80.</small>
+            </div>
+            <div className="stat">
+              <span className="eyebrow">PAYLOAD CONFLICT RESPONSE</span>
+              <strong>
+                422<span className="stat-symbol">↩</span>
+              </strong>
+              <small>Same key + different payload ≠ another debit.</small>
+            </div>
+          </div>
+          <div className="finance-layout">
+            <aside>
+              <section className="circle-card">
+                <span className="eyebrow">SAME REQUEST. SAME RECEIPT.</span>
+                <svg viewBox="0 0 240 185" aria-hidden="true">
+                  <path
+                    d="M38 45h60q22 0 22 35v35q0 25 28 25h48M38 92h60M38 140h60q22 0 22-25"
+                    fill="none"
+                    stroke="#bdc5f1"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                  />
+                  {[45, 92, 140].map((y, i) => (
+                    <g key={y}>
+                      <circle cx="38" cy={y} r="17" fill="#ffffff20" />
+                      <text
+                        x="38"
+                        y={y + 4}
+                        textAnchor="middle"
+                        fill="white"
+                        fontSize="12"
+                      >
+                        {i + 1}
+                      </text>
+                    </g>
+                  ))}
+                  <rect
+                    x="150"
+                    y="68"
+                    width="65"
+                    height="83"
+                    rx="12"
+                    fill="#dce2ff"
+                  />
+                  <path d="M165 87h33m-33 10h24m-24 10h33" stroke="#7c83ab" />
+                  <path
+                    d="m171 126 6 6 12-15"
+                    stroke="#4f5f9d"
+                    fill="none"
+                    strokeWidth="3"
+                  />
+                </svg>
+                <h2>
+                  Many attempts.
+                  <br />
+                  One movement.
+                </h2>
+                <p>
+                  A renewable Redis lease coordinates work. A PostgreSQL unique
+                  claim and stored response remain the final authority.
+                </p>
+                <div className="dark-rule">
+                  <span>STATUS + TYPE + BODY</span>
+                  <span>REPLAYED EXACTLY</span>
+                </div>
+                <small>
+                  Request correlation headers may differ. The receipt never
+                  does.
+                </small>
+              </section>
+              <section className="card space">
+                <span className="eyebrow">THE IMPORTANT DISTINCTION</span>
+                <h2>
+                  Redis can forget.
+                  <br />
+                  The receipt cannot.
+                </h2>
+                <p className="muted">
+                  Response-cache loss, expired leases or duplicate workers do
+                  not authorize a second ledger posting. The database remembers.
+                </p>
+              </section>
+            </aside>
+            <main className="main-stack">
+              {tab === "How it holds" ? (
+                <section className="card">
+                  <span className="eyebrow">
+                    REAL COORDINATION, CLEAR BOUNDARIES
+                  </span>
+                  <h2>A lock is helpful. A durable claim is essential.</h2>
+                  {[
+                    [
+                      "01",
+                      "Authenticate & canonicalize",
+                      "The key is scoped to the authenticated payer. Method, route and canonical body are SHA-256 bound. A mismatched reuse returns 422.",
+                    ],
+                    [
+                      "02",
+                      "Wait for the winner",
+                      "Redis uses SET NX PX, owner-checked renewal and release. Waiters read the committed receipt; they do not execute another payment.",
+                    ],
+                    [
+                      "03",
+                      "Commit everything together",
+                      "The request claim, balanced journal, payment row, audit event and exact response bytes commit in one serializable transaction.",
+                    ],
+                    [
+                      "04",
+                      "Replay, even after cache loss",
+                      "Redis is a TTL cache, not the source of truth. Durable responses do not automatically expire. Declines are stored outcomes too.",
+                    ],
+                  ].map(([n, title, copy]) => (
+                    <article className="entry" key={n}>
+                      <span className="pill">{n}</span>
+                      <h3>{title}</h3>
