@@ -262,3 +262,135 @@ export default function Page() {
                     <article className="entry" key={n}>
                       <span className="pill">{n}</span>
                       <h3>{title}</h3>
+                      <p className="muted">{copy}</p>
+                    </article>
+                  ))}
+                  <p className="fine">
+                    This service settles internal demo wallet transfers only. It
+                    does not charge a bank, card or mobile-money provider. No
+                    end-to-end exactly-once external payment claim is made.
+                  </p>
+                </section>
+              ) : tab === "Stored receipts" ? (
+                <section className="card">
+                  <div className="card-head">
+                    <div>
+                      <span className="eyebrow">
+                        THE DURABLE RESPONSE REGISTER
+                      </span>
+                      <h2>Not remembered. Recorded.</h2>
+                    </div>
+                    <button
+                      className="chip"
+                      onClick={() => void s.action(load)}
+                    >
+                      Refresh ↻
+                    </button>
+                  </div>
+                  {data.requests.length ? (
+                    data.requests.map((r: any) => (
+                      <article className="entry" key={r.key}>
+                        <div className="row">
+                          <span
+                            className={
+                              "pill " + (r.status === 201 ? "ok" : "warn")
+                            }
+                          >
+                            HTTP {r.status}
+                          </span>
+                          <button
+                            className="chip"
+                            onClick={() => {
+                              setKey(r.key);
+                              setTab("Payment lab");
+                            }}
+                          >
+                            Inspect key ↗
+                          </button>
+                        </div>
+                        <code>{r.key}</code>
+                        <pre>
+                          {JSON.stringify(JSON.parse(r.response_text), null, 2)}
+                        </pre>
+                        <small>Payload SHA-256</small>
+                        <code>{r.digest}</code>
+                      </article>
+                    ))
+                  ) : (
+                    <div className="empty">
+                      The first payment outcome will appear here, once
+                      committed.
+                    </div>
+                  )}
+                </section>
+              ) : (
+                <>
+                  <section className="card">
+                    <div className="card-head">
+                      <div>
+                        <span className="eyebrow">THE RESPONSE INSPECTOR</span>
+                        <h2>Same bytes. Not just a similar story.</h2>
+                      </div>
+                      <span className={"pill " + (identical ? "ok" : "")}>
+                        {identical ? "IDENTICAL ✓" : "READY TO VERIFY"}
+                      </span>
+                    </div>
+                    <div className="request-key">
+                      <span className="eyebrow">IDEMPOTENCY-KEY</span>
+                      <code>{key}</code>
+                      <small>
+                        Kept on retry. Change the key only for an intentional
+                        new payment.
+                      </small>
+                    </div>
+                    {attempts.length ? (
+                      <>
+                        <div className="attempts">
+                          {attempts.map((a, i) => (
+                            <div className="attempt" key={i}>
+                              <span>
+                                REQUEST {String(i + 1).padStart(2, "0")}
+                              </span>
+                              <strong>{a.status}</strong>
+                              <small>{a.ms}ms · actual round trip</small>
+                              <span className="pill">
+                                {identical ? "Same bytes" : "Inspect response"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <h3>The actual HTTP body</h3>
+                        <pre className="response-code">{attempts[0].text}</pre>
+                        <p className="fine">
+                          Content-Type: {attempts[0].contentType}. No synthetic
+                          timings or fake transactions.
+                        </p>
+                      </>
+                    ) : selected ? (
+                      <>
+                        <h3>Previously stored outcome</h3>
+                        <pre className="response-code">
+                          {selected.response_text}
+                        </pre>
+                        <span className="pill">HTTP {selected.status}</span>
+                      </>
+                    ) : (
+                      <div className="empty">
+                        <span>↻</span>
+                        <h3>A retry should feel uneventful.</h3>
+                        <p>
+                          Send four identical requests at once. Inspect the
+                          exact response body returned to each one.
+                        </p>
+                      </div>
+                    )}
+                  </section>
+                  <section className="card">
+                    <span className="eyebrow">SETTLED MOVEMENTS</span>
+                    <h2>Payments, not requests.</h2>
+                    {payments.length ? (
+                      payments.map((p: any) => (
+                        <div className="entry" key={p.id}>
+                          <div className="row">
+                            <b>{money(p.amount_rwf)} RWF</b>
+                            <span className="pill ok">SETTLED</span>
