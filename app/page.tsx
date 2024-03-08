@@ -394,3 +394,135 @@ export default function Page() {
                           <div className="row">
                             <b>{money(p.amount_rwf)} RWF</b>
                             <span className="pill ok">SETTLED</span>
+                          </div>
+                          <p className="muted">
+                            {p.source.replace("wallet-", "")} →{" "}
+                            {p.destination.replace("wallet-", "")}
+                          </p>
+                          <code>{p.id}</code>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="empty">
+                        No transfers have been settled in this view.
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+            </main>
+            <aside>
+              {source ? (
+                <section className="card">
+                  <span className="eyebrow">THE PAYMENT LAB</span>
+                  <h2>
+                    Try again.
+                    <br />
+                    Not twice.
+                  </h2>
+                  <label className="field">
+                    From wallet
+                    <input value={source.label} readOnly />
+                  </label>
+                  <label className="field">
+                    Recipient
+                    <select
+                      value={destination}
+                      onChange={(e) => setRecipient(e.target.value)}
+                    >
+                      {data.recipients
+                        .filter((r: any) => r.id !== source.id)
+                        .map((r: any) => (
+                          <option key={r.id} value={r.id}>
+                            {r.label}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    Payment amount · RWF
+                    <input
+                      type="number"
+                      min="1"
+                      max="1000000000"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="cta"
+                    disabled={s.busy || !key}
+                    onClick={() => void send(1)}
+                  >
+                    Send / retry this payment <span className="circle">↗</span>
+                  </button>
+                  <button
+                    className="cta light"
+                    disabled={s.busy || !key}
+                    onClick={() => void send(4)}
+                  >
+                    Send 4 identical requests <span className="circle">↻</span>
+                  </button>
+                  <button
+                    className="new-key"
+                    disabled={s.busy}
+                    onClick={() => {
+                      setKey(crypto.randomUUID());
+                      setAttempts([]);
+                      s.setMessage(
+                        "New key created. The next send is a new payment, not a retry.",
+                      );
+                    }}
+                  >
+                    Start an intentional new payment
+                  </button>
+                  <p className="fine">
+                    To test a conflict, change the amount but keep the key after
+                    settlement. The server will return 422 without charging
+                    again.
+                  </p>
+                </section>
+              ) : (
+                <section className="card">
+                  <h2>
+                    Follow the outcome.
+                    <br />
+                    Not the noise.
+                  </h2>
+                  <p className="muted">
+                    Auditors can inspect stored responses and payments. Payment
+                    actions require a payer and a wallet owned by that identity.
+                  </p>
+                </section>
+              )}
+              <section className="card warm space">
+                <span className="eyebrow">HONEST DEMO MODE</span>
+                <h2>
+                  {data.policy.coordinator.startsWith("Redis")
+                    ? "Connected to Redis."
+                    : "Portable, explicitly."}
+                </h2>
+                <p className="muted">
+                  {data.policy.coordinator.startsWith("Redis")
+                    ? "A real Redis connection coordinates this running service. Durable receipts remain in PostgreSQL."
+                    : "This shared workbench uses in-process coordination. Real Redis was tested separately with PostgreSQL; set REDIS_URL to run that mode."}
+                </p>
+                <small>
+                  No external money moves. Do not enter real account or customer
+                  details.
+                </small>
+              </section>
+            </aside>
+          </div>
+          <footer className="footer">
+            <span>IDEMPO / PAY ONCE. RETRY FREELY.</span>
+            <span>27 / 48 · NEST + POSTGRESQL + REDIS</span>
+            <span>INTERNAL DEMO WALLET · NOT A PAYMENT PROCESSOR</span>
+          </footer>
+        </>
+      ) : (
+        <div className="empty">Opening the reliability lab…</div>
+      )}
+    </div>
+  );
+}
