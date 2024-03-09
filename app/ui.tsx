@@ -48,3 +48,54 @@ export function useStudio(slug: string) {
     } finally {
       setBusy(false);
     }
+  }
+  async function login(userId: string, password: string) {
+    await action(async () => {
+      const data = await api("session", { userId, password });
+      setUser(data.user);
+      setMessage("");
+    });
+  }
+  async function logout() {
+    await action(async () => {
+      await api("session", undefined, "DELETE");
+      setUser(null);
+    });
+  }
+  return { user, ready, message, setMessage, busy, api, action, login, logout };
+}
+export function Login({
+  title,
+  subtitle,
+  people,
+  onLogin,
+  busy,
+}: {
+  title: string;
+  subtitle: string;
+  people: { id: string; name: string; role: string }[];
+  onLogin: (id: string, password: string) => void;
+  busy: boolean;
+}) {
+  const [id, setId] = useState(people[0].id),
+    [password, setPassword] = useState("demo-progress2023");
+  return (
+    <section className="card login">
+      <span className="eyebrow">PROGRESSION / AUTHENTICATED SANDBOX</span>
+      <h1>{title}</h1>
+      <p className="muted">{subtitle}</p>
+      <label className="field">
+        Demo identity
+        <select value={id} onChange={(e) => setId(e.target.value)}>
+          {people.map((p) => (
+            <option value={p.id} key={p.id}>
+              {p.name} · {p.role}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Sandbox password
+        <input
+          type="password"
+          autoComplete="current-password"
