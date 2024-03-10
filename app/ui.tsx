@@ -149,3 +149,54 @@ export const money = (v: string | number) =>
     BigInt(v),
   );
 export function Header({
+  name,
+  caption,
+  user,
+  tabs,
+  tab,
+  setTab,
+  logout,
+}: {
+  name: string;
+  caption: string;
+  user: User | null;
+  tabs: string[];
+  tab: string;
+  setTab: (s: string) => void;
+  logout: () => void;
+}) {
+  return (
+    <header className="header">
+      <div className="brand">
+        <span className="avatar">↗</span>
+        <div>
+          <b>{name}</b>
+          <small>{caption}</small>
+        </div>
+      </div>
+      <nav className="dock" aria-label="Workspace sections">
+        {tabs.map((x) => (
+          <button
+            key={x}
+            onClick={() => setTab(x)}
+            className={tab === x ? "active" : ""}
+          >
+            {x}
+          </button>
+        ))}
+      </nav>
+      <div className="profile">
+        <small>
+          {user?.name ?? "Secure workspace"}
+          <br />
+          {user?.role ?? "NestJS · Next.js"}
+        </small>
+        {user && (
+          <button className="chip" onClick={logout}>
+            Sign out
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
