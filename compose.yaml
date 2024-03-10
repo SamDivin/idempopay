@@ -16,3 +16,12 @@ services:
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    ports: ["4027:4027"]
+    environment:
+      DATABASE_URL: postgresql://progression:${DB_PASSWORD}@database:5432/idempopay
+      DEMO_AUTH_ENABLED: 'true'
