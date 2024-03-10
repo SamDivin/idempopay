@@ -99,3 +99,53 @@ export function Login({
         <input
           type="password"
           autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+      <button
+        className="cta"
+        disabled={busy}
+        onClick={() => onLogin(id, password)}
+      >
+        Enter workspace
+        <Arrow />
+      </button>
+      <p className="disclaimer">
+        Seeded demo accounts only. Passwords are scrypt-hashed; opaque sessions
+        expire after one hour. This is not an external identity service.
+      </p>
+    </section>
+  );
+}
+export function Arrow() {
+  return (
+    <span className="circle" aria-hidden="true">
+      ↗
+    </span>
+  );
+}
+export function Notice({
+  message,
+  dismiss,
+}: {
+  message: string;
+  dismiss: () => void;
+}) {
+  return message ? (
+    <div
+      role="status"
+      className={"notice " + (/^\d{3}/.test(message) ? "error" : "")}
+    >
+      {message}
+      <button onClick={dismiss} aria-label="Dismiss notification">
+        ×
+      </button>
+    </div>
+  ) : null;
+}
+export const money = (v: string | number) =>
+  new Intl.NumberFormat("en-RW", { maximumFractionDigits: 0 }).format(
+    BigInt(v),
+  );
+export function Header({
