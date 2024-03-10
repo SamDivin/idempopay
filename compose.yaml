@@ -1,0 +1,9 @@
+services:
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: idempopay
+      POSTGRES_USER: progression
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a hex secret}
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
