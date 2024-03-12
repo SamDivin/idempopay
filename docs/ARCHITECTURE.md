@@ -8,3 +8,8 @@
 - Portable workbench mode uses an explicitly labelled in-process coordinator. Real Redis 8.0.2 plus PostgreSQL 17.12 is separately exercised, including overlapping-lock fault injection and two independent Nest runtimes/PG pools.
 - Only internal, reversible-in-principle demo wallet money moves. No bank, card or mobile-money provider is called; this is not an end-to-end exactly-once external-charging guarantee.
 
+## Data path
+
+Next static export / Expo where provided → authenticated Nest routes → strict Zod validation → bound SQL → SERIALIZABLE transaction (real PostgreSQL) → deferred database checks → audit record and atomic commit. Portable PGlite serializes transaction callbacks; it is not a substitute for the separately executed real-PostgreSQL race tests.
+
+The ledger substrate is copied into each standalone repository deliberately; no sibling-repository imports are needed for deployment. `src/server/ledger.ts` posts signed integer legs; `db/schema.sql` contains SQL constraints/triggers. `src/server/database.ts` retries serialization/deadlock failures up to five retries after the initial attempt, with jitter. Retried callbacks have DB-only side effects.
