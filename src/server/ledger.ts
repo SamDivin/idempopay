@@ -37,3 +37,22 @@ export async function postJournal(
     fail(409, "UNBALANCED_JOURNAL");
   const ids = [...new Set(d.legs.map((l) => l.accountId))].sort();
   const locked = await tx.query<any>(
+    "SELECT id,group_id FROM accounts WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE",
+    [ids],
+  );
+  if (
+    locked.rows.length !== ids.length ||
+    locked.rows.some((a) => a.group_id !== d.groupId)
+  )
+    fail(400, "ACCOUNT_SCOPE_MISMATCH");
+  await tx.query(
+    "INSERT INTO journals(id,group_id,memo,actor_id,reversed_of) VALUES($1,$2,$3,$4,$5)",
+    [id, d.groupId, d.memo, d.actorId, d.reversedOf ?? null],
+  );
+  for (const l of d.legs)
+    await tx.query(
+      "INSERT INTO legs(id,journal_id,account_id,group_id,delta_rwf) VALUES($1,$2,$3,$4,$5)",
+      [uid("leg"), id, l.accountId, d.groupId, l.delta],
+    );
+  await tx.query("UPDATE journals SET state='POSTED' WHERE id=$1", [id]);
+  // Validate before producing a response, not only at COMMIT.
