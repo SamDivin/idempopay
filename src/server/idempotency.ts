@@ -76,3 +76,81 @@ export async function coordinator() {
           (await redis.set(namespace + "lock:" + key, token, {
             NX: true,
             PX: 3000,
+          })) === "OK"
+        );
+      const v = local.get(key);
+      if (v && v.until > Date.now()) return false;
+      local.set(key, { token, until: Date.now() + 3000 });
+      return true;
+    },
+    async renew(key: string, token: string) {
+      if (redis)
+        return await redis.eval(
+          "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('PEXPIRE',KEYS[1],ARGV[2]) else return 0 end",
+          { keys: [namespace + "lock:" + key], arguments: [token, "3000"] },
+        );
+      const v = local.get(key);
+      if (v?.token === token) v.until = Date.now() + 3000;
+    },
+    async release(key: string, token: string) {
+      if (redis)
+        await redis.eval(
+          "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",
+          { keys: [namespace + "lock:" + key], arguments: [token] },
+        );
+      else if (local.get(key)?.token === token) local.delete(key);
+    },
+    async clearResponses() {
+      if (redis) {
+        for await (const keys of redis.scanIterator({
+          MATCH: namespace + "response:*",
+          COUNT: 100,
+        }))
+          if (keys.length) await redis.del(keys);
+      } else cache.clear();
+    },
+    async close() {
+      if (redis?.isOpen) await redis.close();
+      local.clear();
+      cache.clear();
+    },
+  };
+}
+export type Coordinator = Awaited<ReturnType<typeof coordinator>>;
+export class IdempotencyInterceptor implements NestInterceptor {
+  constructor(
+    private db: Database,
+    private cache: Coordinator,
+    private execute: (
+      tx: Tx,
+      actor: string,
+      body: z.infer<typeof Payment>,
+    ) => Promise<any>,
+  ) {}
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    return defer(async () => {
+      const req = context.switchToHttp().getRequest(),
+        res = context.switchToHttp().getResponse();
+      let lockKey = "",
+        owner = "",
+        renewal: ReturnType<typeof setInterval> | undefined;
+      try {
+        const origin = req.headers.origin;
+        if (
+          origin &&
+          origin !==
+            `${req.headers["x-forwarded-proto"] ?? req.protocol}://${req.get("host")}`
+        )
+          fail(403, "ORIGIN_REJECTED");
+        if (
+          !req.headers.authorization &&
+          req.get("X-Requested-With") !== "progression"
+        )
+          fail(403, "CSRF_HEADER_REQUIRED");
+        const token =
+          req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1] ??
+          req.headers.cookie
+            ?.split(";")
+            .map((s: string) => s.trim())
+            .find((s: string) => s.startsWith("idempopay_session="))
+            ?.split("=")[1];
