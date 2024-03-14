@@ -17,3 +17,23 @@ export async function balance(tx: Tx, id: string) {
     [id],
   );
   return q.rows[0].balance as string;
+}
+export async function postJournal(
+  tx: Tx,
+  d: {
+    id?: string;
+    groupId: string;
+    memo: string;
+    actorId: string;
+    reversedOf?: string;
+    legs: { accountId: string; delta: string }[];
+  },
+) {
+  const id = d.id ?? uid("jnl");
+  if (
+    d.legs.length < 2 ||
+    d.legs.reduce((s, l) => s + BigInt(l.delta), 0n) !== 0n
+  )
+    fail(409, "UNBALANCED_JOURNAL");
+  const ids = [...new Set(d.legs.map((l) => l.accountId))].sort();
+  const locked = await tx.query<any>(
