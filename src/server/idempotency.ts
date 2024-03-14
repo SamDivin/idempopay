@@ -232,3 +232,81 @@ export class IdempotencyInterceptor implements NestInterceptor {
               "SELECT * FROM payment_requests WHERE actor_id=$1 AND key=$2 FOR UPDATE",
               [user.id, key],
             )
+          ).rows[0];
+          if (old.digest !== digest) fail(422, "IDEMPOTENCY_PAYLOAD_MISMATCH");
+          if (!inserted.rows.length && old.response_text)
+            return {
+              digest: old.digest,
+              status: old.status,
+              content_type: old.content_type,
+              response_text: old.response_text,
+            } as Stored;
+          // Only the winning durable claim executes the business callback.
+          let status = 201,
+            receipt: any;
+          // Expected declines are stored receipts too; unexpected failures roll back the entire request.
+          const allowed = (
+            await tx.query<any>(
+              "SELECT id FROM accounts WHERE id=$1 AND owner_id=$2",
+              [body.source, user.id],
+            )
+          ).rows.length;
+          if (!allowed) fail(403, "SOURCE_WALLET_FORBIDDEN");
+          const locked = await tx.query<any>(
+            "SELECT id FROM accounts WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE",
+            [[body.source, body.destination]],
+          );
+          if (locked.rows.length !== 2) fail(400, "WALLET_NOT_FOUND");
+          const b = BigInt(
+            (
+              await tx.query<any>(
+                "SELECT COALESCE(-sum(l.delta_rwf),0)::text AS amount FROM legs l JOIN journals j ON j.id=l.journal_id WHERE l.account_id=$1 AND j.state='POSTED'",
+                [body.source],
+              )
+            ).rows[0].amount,
+          );
+          if (b < BigInt(body.amountRwf)) {
+            status = 409;
+            receipt = {
+              error: "INSUFFICIENT_FUNDS",
+              currency: "RWF",
+              amountRwf: String(body.amountRwf),
+            };
+          } else receipt = await this.execute(tx, user.id, body);
+          const value = {
+            digest,
+            status,
+            content_type: "application/json; charset=utf-8",
+            response_text: JSON.stringify(receipt),
+          };
+          await tx.query(
+            "UPDATE payment_requests SET status=$1,content_type=$2,response_text=$3,completed_at=now() WHERE actor_id=$4 AND key=$5",
+            [status, value.content_type, value.response_text, user.id, key],
+          );
+          return value;
+        });
+        await this.cache.put(lockKey, stored).catch(() => {});
+        send(stored);
+      } catch (e) {
+        if (res.headersSent) return;
+        if (e instanceof DomainError)
+          res.status(e.status).json({ error: e.code });
+        else if (e instanceof ZodError)
+          res.status(400).json({ error: "VALIDATION_ERROR", issues: e.issues });
+        else if (["40001", "40P01"].includes(String((e as any)?.code)))
+          res.status(503).json({ error: "DATABASE_BUSY_RETRY_SAME_KEY" });
+        else {
+          console.error(
+            "idempopay interceptor",
+            e instanceof Error ? e.message : "unknown",
+          );
+          res.status(500).json({ error: "INTERNAL_ERROR" });
+        }
+      } finally {
+        if (renewal) clearInterval(renewal);
+        if (lockKey && owner)
+          await this.cache.release(lockKey, owner).catch(() => {});
+      }
+    });
+  }
+}
