@@ -46,3 +46,19 @@ export async function openDatabase(): Promise<Database> {
             client.release();
           }
           await new Promise((r) => setTimeout(r, 5 + Math.random() * 20));
+        }
+      },
+      close: () => pool.end(),
+    };
+  }
+  const db = new PGlite(process.env.DATABASE_PATH || undefined);
+  await db.waitReady;
+  return {
+    query: async <T>(sql: string, params?: unknown[]) => ({
+      rows: (await db.query(sql, params)).rows as T[],
+    }),
+    exec: (sql: string) => db.exec(sql),
+    transaction: (fn) => db.transaction((tx) => fn(tx as Tx)),
+    close: () => db.close(),
+  };
+}
