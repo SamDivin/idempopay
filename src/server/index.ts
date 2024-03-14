@@ -7,3 +7,7 @@ host.use("/apps/idempopay", service.app);
 const server = host.listen(Number(process.env.PORT ?? 4027), "0.0.0.0", () =>
   console.log("idempopay listening"),
 );
+process.once("SIGTERM", () => {
+  server.close();
+  void service.dispose();
+});
