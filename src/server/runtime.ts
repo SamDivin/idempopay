@@ -80,3 +80,86 @@ export async function runtime(options: {
       "Configure real identity or explicitly enable demo authentication for this showcase.",
     );
   await authTables(db);
+  const password = process.env.DEMO_PASSWORD || "demo-progress2023";
+  for (const user of users) {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const digest = crypto.scryptSync(password, salt, 32).toString("hex");
+    await db.query(
+      "INSERT INTO demo_users (id,name,role,salt,password_hash) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING",
+      [user.id, user.name, user.role, salt, digest],
+    );
+  }
+  async function authenticate(
+    raw: string | undefined,
+  ): Promise<Principal | null> {
+    if (!raw) return null;
+    const q = await db.query<Principal>(
+      `SELECT u.id,u.name,u.role FROM auth_sessions s JOIN demo_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`,
+      [hash(raw)],
+    );
+    return q.rows[0] ?? null;
+  }
+  function tokenFrom(req: Request) {
+    const bearer = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+    if (bearer) return bearer;
+    return req.headers.cookie
+      ?.split(";")
+      .map((x) => x.trim())
+      .find((x) => x.startsWith(slug + "_session="))
+      ?.split("=")[1];
+  }
+  const attempts = new Map<string, { count: number; until: number }>();
+  const routes: Route[] = [
+    {
+      method: "GET",
+      path: "health",
+      roles: ["PUBLIC"],
+      handle: async () => ({
+        status: "ok",
+        service: slug,
+        framework: "NestJS 11",
+        database: process.env.DATABASE_URL ? "PostgreSQL" : "PGlite PostgreSQL",
+      }),
+    },
+    {
+      method: "POST",
+      path: "session",
+      roles: ["PUBLIC"],
+      handle: async ({ req, res }) => {
+        const key = req.ip ?? "local",
+          now = Date.now();
+        let bucket = attempts.get(key);
+        if (!bucket || bucket.until < now) {
+          bucket = { count: 0, until: now + 60000 };
+          attempts.set(key, bucket);
+        }
+        if (++bucket.count > 30) fail(429, "LOGIN_RATE_LIMIT");
+        const { userId, password: submitted, channel } = req.body ?? {};
+        if (
+          typeof userId !== "string" ||
+          typeof submitted !== "string" ||
+          submitted.length > 128
+        )
+          fail(400, "INVALID_LOGIN");
+        const q = await db.query<
+          Principal & { salt: string; password_hash: string }
+        >("SELECT * FROM demo_users WHERE id=$1", [userId]);
+        const user = q.rows[0];
+        if (
+          !user ||
+          !crypto.timingSafeEqual(
+            crypto.scryptSync(submitted, user.salt, 32),
+            Buffer.from(user.password_hash, "hex"),
+          )
+        )
+          fail(401, "INVALID_LOGIN");
+        const token = crypto.randomBytes(32).toString("hex");
+        await db.query(
+          "INSERT INTO auth_sessions (token_hash,user_id,expires_at) VALUES ($1,$2,now()+interval '1 hour')",
+          [hash(token), user.id],
+        );
+        res.cookie(slug + "_session", token, {
+          httpOnly: true,
+          sameSite: "strict",
+          secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+          path: prefix,
