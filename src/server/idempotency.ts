@@ -154,3 +154,81 @@ export class IdempotencyInterceptor implements NestInterceptor {
             .map((s: string) => s.trim())
             .find((s: string) => s.startsWith("idempopay_session="))
             ?.split("=")[1];
+        const user = token
+          ? (
+              await this.db.query<any>(
+                "SELECT u.* FROM auth_sessions s JOIN demo_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",
+                [hash(token)],
+              )
+            ).rows[0]
+          : null;
+        if (!user) fail(401, "AUTHENTICATION_REQUIRED");
+        if (user.role !== "PAYER") fail(403, "ROLE_FORBIDDEN");
+        const key = z.string().uuid().parse(req.get("Idempotency-Key")),
+          body = Payment.parse(req.body);
+        if (body.source === body.destination)
+          fail(400, "DISTINCT_DESTINATION_REQUIRED");
+        const digest = hash(
+          canonical({ method: "POST", route: "/v1/payments", body }),
+        );
+        lockKey = hash(user.id + ":" + key);
+        owner = crypto.randomUUID();
+        const read = async () => {
+          const row = (
+            await this.db.query<any>(
+              "SELECT digest,status,content_type,response_text FROM payment_requests WHERE actor_id=$1 AND key=$2",
+              [user.id, key],
+            )
+          ).rows[0] as Stored | undefined;
+          if (row && row.digest !== digest)
+            fail(422, "IDEMPOTENCY_PAYLOAD_MISMATCH");
+          return row;
+        };
+        const send = (r: Stored) => {
+          res
+            .status(r.status)
+            .set("Content-Type", r.content_type)
+            .send(r.response_text);
+        };
+        // Cache can be lost or stale: the database remains authoritative for payload and receipt identity.
+        const cached = await this.cache.get(lockKey).catch(() => null),
+          durable = await read();
+        if (durable) {
+          send(
+            cached && canonical(cached) === canonical(durable)
+              ? cached
+              : durable,
+          );
+          return;
+        }
+        const deadline = Date.now() + 10000;
+        while (
+          !(await this.cache
+            .acquire(lockKey, owner)
+            .catch(() => fail(503, "COORDINATOR_UNAVAILABLE")))
+        ) {
+          const ready = await read();
+          if (ready) {
+            send(ready);
+            return;
+          }
+          if (Date.now() > deadline)
+            fail(503, "REQUEST_IN_FLIGHT_RETRY_SAME_KEY");
+          await new Promise((r) => setTimeout(r, 20 + Math.random() * 20));
+        }
+        renewal = setInterval(() => {
+          void this.cache.renew(lockKey, owner).catch(() => {});
+        }, 800);
+        renewal.unref();
+        // Complete controller authentication outside the transaction; nested portable DB queries would deadlock.
+        await lastValueFrom(next.handle());
+        const stored = await this.db.transaction(async (tx) => {
+          const inserted = await tx.query(
+            "INSERT INTO payment_requests(actor_id,key,digest) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING key",
+            [user.id, key, digest],
+          );
+          const old = (
+            await tx.query<any>(
+              "SELECT * FROM payment_requests WHERE actor_id=$1 AND key=$2 FOR UPDATE",
+              [user.id, key],
+            )
