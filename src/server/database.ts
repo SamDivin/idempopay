@@ -14,3 +14,19 @@ export interface Database extends Tx {
 export async function openDatabase(): Promise<Database> {
   if (process.env.DATABASE_URL) {
     const pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 4,
+    });
+    pool.on('error',error=>console.error('PostgreSQL idle connection closed:',(error as any).code??'UNKNOWN'));
+    const adapt = (client: pg.Pool | pg.PoolClient): Tx => ({
+      query: async <T>(sql: string, params?: unknown[]) => ({
+        rows: (await client.query(sql, params)).rows as T[],
+      }),
+      exec: (sql: string) => client.query(sql),
+    });
+    const api = adapt(pool);
+    return {
+      ...api,
+      transaction: async (fn) => {
+        for (let attempt = 0; ; attempt++) {
+          const client = await pool.connect();
