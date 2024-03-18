@@ -163,3 +163,85 @@ export async function runtime(options: {
           sameSite: "strict",
           secure: req.secure || req.headers["x-forwarded-proto"] === "https",
           path: prefix,
+          maxAge: 3600000,
+        });
+        return {
+          user: { id: user.id, name: user.name, role: user.role },
+          ...(channel === "mobile" ? { token } : {}),
+        };
+      },
+    },
+    { method: "GET", path: "me", handle: async ({ user }) => ({ user }) },
+    {
+      method: "DELETE",
+      path: "session",
+      handle: async ({ req, res }) => {
+        await db.query("DELETE FROM auth_sessions WHERE token_hash=$1", [
+          hash(tokenFrom(req) || ""),
+        ]);
+        res.clearCookie(slug + "_session", { path: prefix });
+        return { signedOut: true };
+      },
+    },
+    ...options.routes,
+  ];
+  class ApiController {}
+  const decorators = { GET: Get, POST: Post, PATCH: Patch, DELETE: Delete };
+  routes.forEach((route, index) => {
+    const name = "route" + index;
+    Object.defineProperty(ApiController.prototype, name, {
+      value: async function (req: Request, res: Response) {
+        try {
+          if (!["GET", "HEAD"].includes(req.method)) {
+            const origin = req.headers.origin;
+            if (
+              origin &&
+              origin !==
+                `${req.headers["x-forwarded-proto"] ?? req.protocol}://${req.get("host")}`
+            )
+              fail(403, "ORIGIN_REJECTED");
+            if (
+              !req.headers.authorization &&
+              req.get("X-Requested-With") !== "progression"
+            )
+              fail(403, "CSRF_HEADER_REQUIRED");
+          }
+          const user = await authenticate(tokenFrom(req));
+          if (!route.roles?.includes("PUBLIC") && !user)
+            fail(401, "AUTHENTICATION_REQUIRED");
+          if (
+            route.roles &&
+            !route.roles.includes("PUBLIC") &&
+            !route.roles.includes(user!.role)
+          )
+            fail(403, "ROLE_FORBIDDEN");
+          const value = await route.handle({
+            req,
+            res,
+            user: user ?? {
+              id: "anonymous",
+              name: "Anonymous",
+              role: "PUBLIC",
+            },
+          });
+          if (route.managedResponse) return value;
+          if (!res.headersSent) res.json(value ?? {});
+        } catch (error) {
+          if (route.managedResponse) throw error;
+          if (res.headersSent) return;
+          if (error instanceof DomainError) {
+            res.status(error.status).json({ error: error.code });
+          } else if (error instanceof ZodError) {
+            res
+              .status(400)
+              .json({ error: "VALIDATION_ERROR", issues: error.issues });
+          } else if (
+            error &&
+            typeof error === "object" &&
+            "code" in error &&
+            [
+              "23505",
+              "23P01",
+              "23514",
+              "P0001",
+              "40001",
