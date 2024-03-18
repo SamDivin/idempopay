@@ -118,3 +118,63 @@ it("actual HTTP receipt acknowledgement loss replays the already committed exact
     });
     await s.cache.clearResponses();
     const r = await pay(k),
+      stored = (
+        await s.db.query<any>(
+          "SELECT * FROM payment_requests WHERE actor_id=$1 AND key=$2",
+          ["sam", k],
+        )
+      ).rows[0];
+    expect(r.status).toBe(201);
+    expect(r.text).toBe(stored.response_text);
+    expect((await s.db.query("SELECT * FROM payments")).rows).toHaveLength(3);
+  } finally {
+    await new Promise<void>((r) => server.close(() => r()));
+  }
+}, 15000);
+it("stores declines too and replays them after a later top-up; scope is per authenticated payer", async () => {
+  const k = key(),
+    d = { ...body, amountRwf: 999999 },
+    a = await pay(k, d);
+  expect(a.status).toBe(409);
+  const b = await pay(k, d);
+  expect(b.status).toBe(409);
+  expect(b.text).toBe(a.text);
+  expect(
+    (
+      await pay(
+        k,
+        { ...body, source: "wallet-bosco", destination: "wallet-aline" },
+        "ines",
+      )
+    ).status,
+  ).toBe(201);
+  expect((await pay(k, d)).text).toBe(a.text);
+  expect((await pay(k, { ...d, amountRwf: 1 })).status).toBe(422);
+});
+it("concurrent distinct withdrawals cannot overdraw and losing request stores a stable decline", async () => {
+  const current = BigInt((await workspace()).body.accounts[0].balance_rwf),
+    amount = Number((current * 3n) / 4n),
+    a = key(),
+    b = key(),
+    r = await Promise.all([
+      pay(a, { ...body, amountRwf: amount }),
+      pay(b, { ...body, amountRwf: amount }),
+    ]);
+  expect(r.map((x) => x.status).sort()).toEqual([201, 409]);
+  const remaining = BigInt((await workspace()).body.accounts[0].balance_rwf);
+  expect(remaining).toBe(current - BigInt(amount));
+  const idx = r.findIndex((x) => x.status === 409);
+  expect(
+    (await pay(idx === 0 ? a : b, { ...body, amountRwf: amount })).text,
+  ).toBe(r[idx].text);
+});
+it("rejects wallet impersonation, auditor writes, malformed keys/money and receipt tampering", async () => {
+  expect(
+    (
+      await pay(key(), {
+        ...body,
+        source: "wallet-bosco",
+        destination: "wallet-aline",
+      })
+    ).status,
+  ).toBe(403);
