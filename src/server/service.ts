@@ -121,3 +121,44 @@ export async function createService(injected?: Database) {
           requests: (
             await db.query(
               "SELECT key,digest,status,response_text,completed_at FROM payment_requests WHERE ($1::boolean OR actor_id=$2) ORDER BY completed_at DESC LIMIT 80",
+              [user.role === "AUDITOR", user.id],
+            )
+          ).rows,
+          policy: {
+            coordinator: cache.mode,
+            durableAuthority: "PostgreSQL",
+            lockLeaseMs: 3000,
+            waitBudgetMs: 10000,
+            responseCacheTtlSeconds: 86400,
+            keyRetention: "No automatic receipt expiry",
+            payloadMismatchStatus: 422,
+          },
+        };
+      },
+    },
+    {
+      method: "POST",
+      path: "payments",
+      roles: ["PAYER"],
+      interceptor,
+      managedResponse: true,
+      handle: async () => ({ guarded: true }),
+    },
+  ];
+  const api = await runtime({
+    db,
+    root: ROOT,
+    slug: "idempopay",
+    users: USERS,
+    routes,
+  });
+  return {
+    ...api,
+    db,
+    cache,
+    dispose: async () => {
+      await cache.close();
+      await api.dispose();
+    },
+  };
+}
