@@ -39,3 +39,44 @@ export async function createService(injected?: Database) {
           ])
         ).rows.length
       )
+        await postJournal(tx, {
+          id: "opening-" + id,
+          groupId: "pay",
+          memo: "Sandbox opening wallet",
+          actorId: "system:bootstrap",
+          legs: [
+            { accountId: "cash", delta: amount },
+            { accountId: id, delta: String(-BigInt(amount)) },
+          ],
+        });
+  });
+  const cache = await coordinator();
+  const interceptor = new IdempotencyInterceptor(
+    db,
+    cache,
+    async (tx, actor, body) => {
+      const paymentId = uid("pay"),
+        amount = BigInt(body.amountRwf),
+        journalId = await postJournal(tx, {
+          groupId: "pay",
+          memo: "Idempotent wallet transfer",
+          actorId: actor,
+          legs: [
+            { accountId: body.source, delta: String(amount) },
+            { accountId: body.destination, delta: String(-amount) },
+          ],
+        });
+      const payment = (
+        await tx.query<any>(
+          "INSERT INTO payments(id,journal_id,actor_id,source,destination,amount_rwf) VALUES($1,$2,$3,$4,$5,$6) RETURNING created_at",
+          [
+            paymentId,
+            journalId,
+            actor,
+            body.source,
+            body.destination,
+            body.amountRwf,
+          ],
+        )
+      ).rows[0];
+      await audit(
