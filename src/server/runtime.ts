@@ -245,3 +245,86 @@ export async function runtime(options: {
               "23514",
               "P0001",
               "40001",
+              "40P01",
+              "42501",
+            ].includes(String(error.code))
+          ) {
+            res.status(error.code === "42501" ? 403 : 409).json({
+              error:
+                error.code === "23P01"
+                  ? "SHIFT_OVERLAP"
+                  : error.code === "23505"
+                    ? "DUPLICATE_RECORD"
+                    : "DATABASE_INVARIANT_REJECTED",
+            });
+          } else {
+            console.error(
+              slug,
+              error instanceof Error ? error.message : "Unhandled error",
+            );
+            res.status(500).json({ error: "INTERNAL_ERROR" });
+          }
+        }
+      },
+      writable: true,
+      configurable: true,
+    });
+    const descriptor = Object.getOwnPropertyDescriptor(
+      ApiController.prototype,
+      name,
+    )!;
+    decorators[route.method](route.path)(
+      ApiController.prototype,
+      name,
+      descriptor,
+    );
+    if (route.interceptor)
+      UseInterceptors(route.interceptor)(
+        ApiController.prototype,
+        name,
+        descriptor,
+      );
+    Req()(ApiController.prototype, name, 0);
+    Res()(ApiController.prototype, name, 1);
+  });
+  Controller("api")(ApiController);
+  class ApplicationModule {}
+  Module({ controllers: [ApiController] })(ApplicationModule);
+  const nest = await NestFactory.create(ApplicationModule, { logger: false });
+  const exportDir = path.join(root, "web-export");
+  let hashes: string[] = [];
+  const index = path.join(exportDir, "index.html");
+  if (fs.existsSync(index)) {
+    const html = fs.readFileSync(index, "utf8");
+    hashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+      .filter((m) => m[1])
+      .map(
+        (m) =>
+          `'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`,
+      );
+  }
+  nest.use((req: Request, res: Response, next: () => void) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "same-origin");
+    res.setHeader("X-Correlation-Id", crypto.randomUUID());
+    res.setHeader(
+      "Content-Security-Policy",
+      `default-src 'self'; script-src 'self' ${hashes.join(" ")}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'`,
+    );
+    next();
+  });
+  nest.use(express.static(exportDir));
+  await nest.init();
+  const app = nest.getHttpAdapter().getInstance();
+  app.disable("x-powered-by");
+  return {
+    app,
+    nest,
+    authenticate,
+    tokenFrom,
+    dispose: async () => {
+      await nest.close();
+      await db.close();
+    },
+  };
+}
