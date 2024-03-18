@@ -80,3 +80,44 @@ export async function createService(injected?: Database) {
         )
       ).rows[0];
       await audit(
+        tx,
+        { id: actor, name: actor, role: "PAYER" },
+        "PAYMENT_POSTED",
+        { paymentId, journalId },
+      );
+      return {
+        paymentId,
+        journalId,
+        status: "SETTLED",
+        source: body.source,
+        destination: body.destination,
+        currency: "RWF",
+        amountRwf: String(body.amountRwf),
+        settledAt: new Date(payment.created_at).toISOString(),
+      };
+    },
+  );
+  const routes: Route[] = [
+    {
+      method: "GET",
+      path: "workspace",
+      handle: async ({ user }) => {
+        const a = await accounts(db, "pay");
+        return {
+          accounts: a.filter(
+            (x) =>
+              x.kind === "MEMBER" &&
+              (user.role === "AUDITOR" || x.owner_id === user.id),
+          ),
+          recipients: a
+            .filter((x) => x.kind === "MEMBER")
+            .map(({ id, label, owner_id }) => ({ id, label, owner_id })),
+          payments: (
+            await db.query(
+              "SELECT id,journal_id,source,destination,amount_rwf::text,created_at FROM payments WHERE ($1::boolean OR actor_id=$2) ORDER BY created_at DESC LIMIT 80",
+              [user.role === "AUDITOR", user.id],
+            )
+          ).rows,
+          requests: (
+            await db.query(
+              "SELECT key,digest,status,response_text,completed_at FROM payment_requests WHERE ($1::boolean OR actor_id=$2) ORDER BY completed_at DESC LIMIT 80",
