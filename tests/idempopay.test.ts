@@ -58,3 +58,63 @@ it("canonical payload order replays exactly; conflicting body returns 422 before
         currency: "RWF",
         amountRwf: 1000,
         destination: "wallet-bosco",
+        source: "wallet-aline",
+      })
+    ).text,
+  ).toBe(receiptText);
+  expect((await pay(firstKey, { ...body, amountRwf: 1001 })).status).toBe(422);
+  expect((await s.db.query("SELECT * FROM payments")).rows).toHaveLength(1);
+});
+it("Redis/portable response-cache loss cannot lose the stored receipt or permit a second charge", async () => {
+  await s.cache.clearResponses();
+  const replay = await pay(firstKey);
+  expect(replay.status).toBe(201);
+  expect(replay.text).toBe(receiptText);
+  expect((await s.db.query("SELECT * FROM payments")).rows).toHaveLength(1);
+});
+it("durable unique claim remains safe even if coordinator leases overlap or Redis locks are lost", async () => {
+  const acquire = s.cache.acquire;
+  s.cache.acquire = async () => true;
+  try {
+    const k = key(),
+      r = await Promise.all(Array.from({ length: 8 }, () => pay(k)));
+    expect(r.every((x) => x.status === 201)).toBe(true);
+    expect(new Set(r.map((x) => x.text)).size).toBe(1);
+    expect((await s.db.query("SELECT * FROM payments")).rows).toHaveLength(2);
+  } finally {
+    s.cache.acquire = acquire;
+  }
+}, 20000);
+it("actual HTTP receipt acknowledgement loss replays the already committed exact response", async () => {
+  const server = http.createServer(app);
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const port = (server.address() as any).port,
+    k = key(),
+    payload = JSON.stringify(body);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const req = http.request(
+        {
+          host: "127.0.0.1",
+          port,
+          path: base + "/payments",
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + tokens.sam,
+            "Idempotency-Key": k,
+            "Content-Type": "application/json",
+            "Content-Length": Buffer.byteLength(payload),
+          },
+        },
+        (res) => {
+          res.destroy();
+          resolve();
+        },
+      );
+      req.on("error", (e) => {
+        if ((e as any).code !== "ECONNRESET") reject(e);
+      });
+      req.end(payload);
+    });
+    await s.cache.clearResponses();
+    const r = await pay(k),
