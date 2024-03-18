@@ -178,3 +178,63 @@ it("rejects wallet impersonation, auditor writes, malformed keys/money and recei
       })
     ).status,
   ).toBe(403);
+  expect((await pay(key(), body, "leo")).status).toBe(403);
+  expect((await pay("bad-key")).status).toBe(400);
+  expect((await pay(key(), { ...body, amountRwf: 1.5 })).status).toBe(400);
+  await expect(
+    s.db.query("UPDATE payment_requests SET response_text='forged'"),
+  ).rejects.toThrow(/RECEIPT_IMMUTABLE/);
+  await expect(s.db.query("DELETE FROM payments")).rejects.toThrow(
+    /PAYMENT_IMMUTABLE/,
+  );
+  expect(
+    (
+      await request(app)
+        .post(base + "/payments")
+        .set("Idempotency-Key", key())
+        .send(body)
+    ).status,
+  ).toBe(403);
+});
+it("expired abandoned coordinator lease recovers without creating an incomplete receipt", async () => {
+  const k = key(),
+    lk = hash("sam:" + k);
+  expect(await s.cache.acquire(lk, "crashed-worker")).toBe(true);
+  await new Promise((r) => setTimeout(r, 3100));
+  const r = await pay(k);
+  expect(r.status).toBe(201);
+  expect(
+    (
+      await s.db.query(
+        "SELECT * FROM payment_requests WHERE response_text IS NULL",
+      )
+    ).rows,
+  ).toHaveLength(0);
+  if (process.env.REDIS_URL)
+    expect((await workspace()).body.policy.coordinator).toContain("Redis");
+}, 15000);
+
+it("new requests fail closed during coordinator outage while committed receipts still replay, ignoring poisoned cache content", async () => {
+  const k = key(),
+    original = s.cache.acquire;
+  s.cache.acquire = async () => {
+    throw Error("Redis disconnected");
+  };
+  try {
+    expect((await pay(k)).status).toBe(503);
+    expect(
+      (await s.db.query("SELECT * FROM payment_requests WHERE key=$1", [k]))
+        .rows,
+    ).toHaveLength(0);
+    expect((await pay(firstKey)).text).toBe(receiptText);
+  } finally {
+    s.cache.acquire = original;
+  }
+  await s.cache.put(hash("sam:" + firstKey), {
+    digest: "forged",
+    status: 201,
+    content_type: "application/json; charset=utf-8",
+    response_text: '{"forged":true}',
+  });
+  expect((await pay(firstKey)).text).toBe(receiptText);
+});
