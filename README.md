@@ -1,6 +1,6 @@
 # IdempoPay
 
-> **Current repository status:** Public personal repository [SamDivin/idempopay](https://github.com/SamDivin/idempopay). [Publication and timeline provenance](docs/PUBLICATION.md). Earlier pending-publication notes below are retained local-handover snapshots, superseded by this record.
+**Repository:** [idempopay](https://github.com/SamDivin/idempopay) · **Public** · [Publication & timeline provenance](docs/PUBLICATION.md)
 
 **Month 27 / 48 · Q1 2024 retrospective curriculum · verified local implementation**
 
@@ -62,5 +62,3 @@ Build the static export before using Docker/Compose. The container copies the ve
 - Browser forms use bounded integer amount input, but authoritative calculations and response money fields use BigInt / SQL bigint serialized as decimal strings. No floating-point totals are posted.
 - API read windows are capped at 80 records, not complete historical reporting. Balances derive from all posted legs, not just the visible journal window. No cross-client push feed is claimed.
 - Owner-backed initialization, demo membership/account provisioning, production identity, secret management/TLS, backup/restore, retention, independent security/load and device review remain deployment gates.
-
-**Publication pending authentication.** Planned personal account `SamDivin`, Public `idempopay`, no organization. No historical Git graph, remote, PR or Issue was created by this batch. Retrospective provenance must remain disclosed if history is reconstructed later.
