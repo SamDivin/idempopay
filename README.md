@@ -1,5 +1,7 @@
 # IdempoPay
 
+> **Current repository status:** Public personal repository [SamDivin/idempopay](https://github.com/SamDivin/idempopay). [Publication and timeline provenance](docs/PUBLICATION.md). Earlier pending-publication notes below are retained local-handover snapshots, superseded by this record.
+
 **Month 27 / 48 · Q1 2024 retrospective curriculum · verified local implementation**
 
 Real **Next.js 16.4.6** App Router frontend and **NestJS 11.2.12** API; PostgreSQL 17.12 and portable PGlite adapters. The historical month is a curriculum label, not the date of implementation. No Year 3 remote publication is claimed.
